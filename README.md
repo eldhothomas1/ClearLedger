@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/eldhothomas1/ClearLedger/actions/workflows/tests.yml/badge.svg)](https://github.com/eldhothomas1/ClearLedger/actions/workflows/tests.yml)
 
-ClearLedger is a full-stack personal finance application for importing, managing, and analyzing transaction data. It combines a FastAPI and PostgreSQL backend with a React dashboard.
+ClearLedger is a full-stack personal finance application for importing, managing, and analyzing transaction data. It combines a FastAPI and PostgreSQL backend with a responsive React dashboard.
 
-## Current features
+## MVP capabilities
 
 - Create, edit, filter, paginate, and delete transactions from the dashboard
 - Register, sign in, restore sessions, and log out through the React interface
@@ -16,10 +16,12 @@ ClearLedger is a full-stack personal finance application for importing, managing
 - Track and filter income and expenses separately
 - View income, expenses, net cash flow, and category breakdowns
 - Compare monthly income and expenses
+- Detect stable weekly, biweekly, monthly, and quarterly payments
 - Set monthly category budgets and track spending progress
+- Export filtered transaction data as CSV
 - Validate API requests and responses with Pydantic
 - Manage the PostgreSQL schema with Alembic migrations
-- Run the API and PostgreSQL together with Docker Compose
+- Run the frontend, API, and PostgreSQL together with Docker Compose
 - Run isolated backend tests and frontend builds through GitHub Actions
 - Use a responsive React and TypeScript interface on desktop and mobile
 
@@ -35,6 +37,17 @@ ClearLedger is a full-stack personal finance application for importing, managing
 - Docker and Docker Compose
 - pytest
 - GitHub Actions
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[React dashboard] --> B[FastAPI REST API]
+    B --> C[SQLAlchemy]
+    C --> D[(PostgreSQL)]
+    E[CSV or XLSX statement] --> F[Pandas import pipeline]
+    F --> B
+```
 
 ## Project structure
 
@@ -152,8 +165,10 @@ Common statement descriptors for Amazon, Chipotle, Spotify, Trader Joe's, Whole 
 | `GET` | `/transactions/{id}` | Retrieve one transaction |
 | `PATCH` | `/transactions/{id}` | Update selected fields |
 | `DELETE` | `/transactions/{id}` | Delete a transaction |
+| `GET` | `/transactions/export/csv` | Export filtered transactions as CSV |
 | `GET` | `/analytics/summary` | Get cash-flow totals and category breakdowns |
 | `GET` | `/analytics/monthly` | Get monthly income and expense totals |
+| `GET` | `/analytics/recurring` | Detect recurring expense patterns |
 | `GET` | `/budgets` | List monthly budgets with spending progress |
 | `PUT` | `/budgets` | Create or update a category budget |
 | `DELETE` | `/budgets/{id}` | Delete a budget |
@@ -174,16 +189,20 @@ npm run build
 
 ## Docker
 
-Start PostgreSQL and the API from the project root:
+Copy the example environment file, set a strong database password and JWT secret, then start the full application from the project root:
 
 ```powershell
+Copy-Item .env.example .env
 docker compose up --build
 ```
 
-The API runs at `http://127.0.0.1:8001`. PostgreSQL is exposed on port `5433` so it does not conflict with a PostgreSQL service already using port `5432` on Windows. The frontend continues to run locally with `npm run dev`.
+Open the dashboard at [http://127.0.0.1:3000](http://127.0.0.1:3000). The API remains available at [http://127.0.0.1:8001](http://127.0.0.1:8001), and PostgreSQL is exposed on port `5433` so it does not conflict with a local PostgreSQL service using port `5432` on Windows.
 
-## Roadmap
+## Recurring payment detection
 
-- Configurable categorization rules
-- Recurring payment detection
-- Cloud deployment
+ClearLedger groups expenses by normalized merchant and looks for at least three payments with a consistent amount and interval. It reports likely weekly, biweekly, monthly, and quarterly patterns with the next expected date. The result is an estimate based on transaction history rather than a guarantee that a charge will occur.
+
+## Future enhancements
+
+- User-defined merchant categorization rules
+- Cloud deployment and managed PostgreSQL

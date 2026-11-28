@@ -175,6 +175,8 @@ def recurring_payments(
         if len(transactions) < 3:
             continue
 
+        transactions.sort(key=lambda transaction: (transaction.date, transaction.id))
+
         intervals = [
             (current.date - previous.date).days
             for previous, current in zip(transactions, transactions[1:])
