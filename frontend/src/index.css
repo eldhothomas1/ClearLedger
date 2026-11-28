@@ -263,6 +263,41 @@ h2 {
   margin-top: 42px;
 }
 
+.recurring-panel {
+  margin-top: 42px;
+}
+
+.recurring-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.recurring-card {
+  display: grid;
+  grid-template-columns: 1.3fr 0.8fr 0.8fr;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid #e0e9e3;
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+
+.recurring-card > div {
+  display: grid;
+  gap: 5px;
+}
+
+.recurring-card > div:not(:first-child) {
+  text-align: right;
+}
+
+.recurring-card span {
+  color: #748078;
+  font-size: 0.76rem;
+  text-transform: capitalize;
+}
+
 .budget-panel {
   margin-top: 42px;
   scroll-margin-top: 90px;
@@ -565,6 +600,12 @@ select:focus {
   padding: 23px 24px 0;
 }
 
+.table-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .table-wrapper {
   overflow-x: auto;
 }
@@ -761,6 +802,10 @@ td {
     grid-template-columns: 1fr;
   }
 
+  .recurring-list {
+    grid-template-columns: 1fr;
+  }
+
   .auth-intro {
     min-height: 360px;
     padding: 35px 32px 55px;
@@ -796,6 +841,7 @@ td {
   .summary-grid,
   .budget-form,
   .budget-list,
+  .recurring-list,
   .transaction-form,
   .filter-bar {
     grid-template-columns: 1fr;
@@ -808,6 +854,10 @@ td {
 
   .trend-amounts {
     display: none;
+  }
+
+  .recurring-card {
+    grid-template-columns: 1fr 0.8fr 0.8fr;
   }
 
   .filter-actions {

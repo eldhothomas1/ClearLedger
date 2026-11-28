@@ -37,6 +37,16 @@ export type MonthlySummary = {
   net_cash_flow: string;
 };
 
+export type RecurringPayment = {
+  merchant: string;
+  category: string;
+  average_amount: string;
+  frequency: "weekly" | "biweekly" | "monthly" | "quarterly";
+  occurrences: number;
+  last_date: string;
+  next_expected_date: string;
+};
+
 export type Budget = {
   id: number;
   month: string;

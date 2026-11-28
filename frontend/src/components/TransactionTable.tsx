@@ -10,6 +10,7 @@ type Props = {
   onPageChange: (page: number) => void;
   onEdit: (transaction: Transaction) => void;
   onDelete: (transaction: Transaction) => void;
+  onExport: () => void;
 };
 
 function formatDate(value: string) {
@@ -29,6 +30,7 @@ export default function TransactionTable({
   onPageChange,
   onEdit,
   onDelete,
+  onExport,
 }: Props) {
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
 
@@ -39,7 +41,12 @@ export default function TransactionTable({
           <p className="eyebrow">Activity</p>
           <h2>Transactions</h2>
         </div>
-        <span>{total} total</span>
+        <div className="table-heading-actions">
+          <span>{total} total</span>
+          <button className="secondary-button" type="button" onClick={onExport}>
+            Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="table-wrapper">

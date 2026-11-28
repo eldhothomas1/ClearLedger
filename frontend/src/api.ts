@@ -3,6 +3,7 @@ import type {
   BudgetInput,
   ImportResult,
   MonthlySummary,
+  RecurringPayment,
   SpendingSummary,
   Transaction,
   TransactionFilters,
@@ -101,6 +102,10 @@ export function getMonthlySummary(filters: TransactionFilters) {
   return request<MonthlySummary[]>(`/analytics/monthly?${params}`);
 }
 
+export function getRecurringPayments() {
+  return request<RecurringPayment[]>("/analytics/recurring");
+}
+
 export function getTransactions(
   filters: TransactionFilters,
   limit: number,
@@ -143,6 +148,34 @@ export function updateTransaction(id: number, transaction: TransactionInput) {
 
 export function deleteTransaction(id: number) {
   return request<void>(`/transactions/${id}`, { method: "DELETE" });
+}
+
+export async function exportTransactions(filters: TransactionFilters) {
+  const params = new URLSearchParams();
+  if (filters.merchant) params.set("merchant", filters.merchant);
+  if (filters.category) params.set("category", filters.category);
+  if (filters.transactionType) params.set("transaction_type", filters.transactionType);
+  addDateFilters(params, filters);
+
+  const headers = new Headers();
+  const token = localStorage.getItem(tokenKey);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${API_URL}/transactions/export/csv?${params}`, { headers });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(typeof data?.detail === "string" ? data.detail : "Unable to export transactions");
+  }
+
+  const file = await response.blob();
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `clearledger-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function importTransactions(file: File) {

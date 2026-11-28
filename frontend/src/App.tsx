@@ -3,9 +3,11 @@ import {
   clearAccessToken,
   deleteBudget,
   deleteTransaction,
+  exportTransactions,
   getBudgets,
   getCurrentUser,
   getMonthlySummary,
+  getRecurringPayments,
   getSummary,
   getTransactions,
   hasAccessToken,
@@ -16,6 +18,7 @@ import BudgetPanel from "./components/BudgetPanel";
 import CategoryBreakdown from "./components/CategoryBreakdown";
 import ImportPanel from "./components/ImportPanel";
 import MonthlyTrend from "./components/MonthlyTrend";
+import RecurringPayments from "./components/RecurringPayments";
 import SummaryCards from "./components/SummaryCards";
 import TransactionFilters from "./components/TransactionFilters";
 import TransactionForm from "./components/TransactionForm";
@@ -25,6 +28,7 @@ import type {
   BudgetInput,
   SpendingSummary,
   MonthlySummary,
+  RecurringPayment,
   Transaction,
   TransactionFilters as FilterValues,
   User,
@@ -49,6 +53,7 @@ type DashboardProps = {
 function Dashboard({ user, onLogout }: DashboardProps) {
   const [summary, setSummary] = useState<SpendingSummary | null>(null);
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary[]>([]);
+  const [recurringPayments, setRecurringPayments] = useState<RecurringPayment[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [budgetMonth, setBudgetMonth] = useState(currentMonth);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -67,14 +72,16 @@ function Dashboard({ user, onLogout }: DashboardProps) {
     setError("");
 
     try {
-      const [summaryData, monthlyData, budgetData, transactionData] = await Promise.all([
+      const [summaryData, monthlyData, recurringData, budgetData, transactionData] = await Promise.all([
         getSummary(filters),
         getMonthlySummary(filters),
+        getRecurringPayments(),
         getBudgets(budgetMonth),
         getTransactions(filters, pageSize, (page - 1) * pageSize),
       ]);
       setSummary(summaryData);
       setMonthlySummary(monthlyData);
+      setRecurringPayments(recurringData);
       setBudgets(budgetData);
       setTransactions(transactionData.items);
       setTotal(transactionData.total);
@@ -146,6 +153,16 @@ function Dashboard({ user, onLogout }: DashboardProps) {
     }
   }
 
+  async function downloadTransactions() {
+    try {
+      await exportTransactions(filters);
+      setMessage("Transaction export downloaded.");
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to export transactions");
+    }
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -193,6 +210,8 @@ function Dashboard({ user, onLogout }: DashboardProps) {
 
         <MonthlyTrend months={monthlySummary} />
 
+        <RecurringPayments payments={recurringPayments} />
+
         {showForm && (
           <TransactionForm
             key={editingTransaction?.id ?? "new"}
@@ -218,6 +237,7 @@ function Dashboard({ user, onLogout }: DashboardProps) {
             onPageChange={setPage}
             onEdit={editTransaction}
             onDelete={removeTransaction}
+            onExport={downloadTransactions}
           />
         </section>
       </main>
