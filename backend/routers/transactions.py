@@ -1,6 +1,9 @@
+import csv
+import io
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -21,6 +24,28 @@ from backend.security import get_current_user
 
 
 router = APIRouter(prefix="/transactions", tags=["Transactions"])
+
+
+def transaction_filters(
+    user_id: int,
+    category: str | None,
+    merchant: str | None,
+    transaction_type: str | None,
+    date_from: date | None,
+    date_to: date | None,
+):
+    filters = [Transaction.user_id == user_id]
+    if category:
+        filters.append(func.lower(Transaction.category) == category.lower())
+    if merchant:
+        filters.append(Transaction.merchant.ilike(f"%{merchant}%"))
+    if transaction_type:
+        filters.append(Transaction.transaction_type == transaction_type)
+    if date_from:
+        filters.append(Transaction.date >= date_from)
+    if date_to:
+        filters.append(Transaction.date <= date_to)
+    return filters
 
 
 @router.post("", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
@@ -58,17 +83,14 @@ def list_transactions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    filters = [Transaction.user_id == current_user.id]
-    if category:
-        filters.append(func.lower(Transaction.category) == category.lower())
-    if merchant:
-        filters.append(Transaction.merchant.ilike(f"%{merchant}%"))
-    if transaction_type:
-        filters.append(Transaction.transaction_type == transaction_type)
-    if date_from:
-        filters.append(Transaction.date >= date_from)
-    if date_to:
-        filters.append(Transaction.date <= date_to)
+    filters = transaction_filters(
+        current_user.id,
+        category,
+        merchant,
+        transaction_type,
+        date_from,
+        date_to,
+    )
 
     total = db.scalar(select(func.count(Transaction.id)).where(*filters)) or 0
     statement = (
@@ -80,6 +102,52 @@ def list_transactions(
     )
     items = db.scalars(statement).all()
     return TransactionListResponse(items=items, total=total, limit=limit, offset=offset)
+
+
+@router.get("/export/csv")
+def export_transactions(
+    category: str | None = None,
+    merchant: str | None = None,
+    transaction_type: str | None = Query(default=None, pattern="^(expense|income)$"),
+    date_from: date | None = None,
+    date_to: date | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    filters = transaction_filters(
+        current_user.id,
+        category,
+        merchant,
+        transaction_type,
+        date_from,
+        date_to,
+    )
+    rows = db.scalars(
+        select(Transaction)
+        .where(*filters)
+        .order_by(Transaction.date.desc(), Transaction.id.desc())
+    ).all()
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["date", "merchant", "amount", "category", "transaction_type"])
+    for transaction in rows:
+        writer.writerow(
+            [
+                transaction.date.isoformat(),
+                transaction.merchant,
+                transaction.amount,
+                transaction.category or "",
+                transaction.transaction_type,
+            ]
+        )
+
+    filename = f"clearledger-transactions-{date.today().isoformat()}.csv"
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/import", response_model=ImportResponse)

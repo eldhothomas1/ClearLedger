@@ -133,6 +133,16 @@ class SpendingSummary(BaseModel):
     by_category: list[CategorySummary]
 
 
+class RecurringPayment(BaseModel):
+    merchant: str
+    category: str
+    average_amount: Decimal
+    frequency: Literal["weekly", "biweekly", "monthly", "quarterly"]
+    occurrences: int
+    last_date: Date
+    next_expected_date: Date
+
+
 class BudgetInput(BaseModel):
     month: str = Field(pattern=r"^\d{4}-\d{2}$")
     category: str = Field(min_length=1, max_length=100)

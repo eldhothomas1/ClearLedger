@@ -235,6 +235,86 @@ def test_monthly_spending(client):
     ]
 
 
+def test_recurring_payments(client):
+    for transaction_date in ["2026-08-01", "2026-09-01", "2026-10-01"]:
+        client.post(
+            "/transactions",
+            json=sample_transaction(
+                date=transaction_date,
+                merchant="Spotify",
+                amount="11.99",
+                category="Entertainment",
+            ),
+        )
+
+    client.post(
+        "/transactions",
+        json=sample_transaction(
+            date="2026-10-04",
+            merchant="Target",
+            amount="25.00",
+        ),
+    )
+
+    response = client.get("/analytics/recurring")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "merchant": "Spotify",
+            "category": "Entertainment",
+            "average_amount": "11.99",
+            "frequency": "monthly",
+            "occurrences": 3,
+            "last_date": "2026-10-01",
+            "next_expected_date": "2026-11-01",
+        }
+    ]
+
+
+def test_recurring_payments_rejects_inconsistent_amounts(client):
+    for transaction_date, amount in [
+        ("2026-08-01", "10.00"),
+        ("2026-09-01", "40.00"),
+        ("2026-10-01", "10.00"),
+    ]:
+        client.post(
+            "/transactions",
+            json=sample_transaction(
+                date=transaction_date,
+                merchant="Variable Bill",
+                amount=amount,
+            ),
+        )
+
+    assert client.get("/analytics/recurring").json() == []
+
+
+def test_export_transactions_applies_filters(client):
+    client.post("/transactions", json=sample_transaction())
+    client.post(
+        "/transactions",
+        json=sample_transaction(
+            date="2026-10-16",
+            merchant="Paycheck",
+            amount="800.00",
+            category="Income",
+            transaction_type="income",
+        ),
+    )
+
+    response = client.get(
+        "/transactions/export/csv",
+        params={"transaction_type": "income"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "clearledger-transactions" in response.headers["content-disposition"]
+    assert "Paycheck" in response.text
+    assert "Trader Joe's" not in response.text
+
+
 def test_xlsx_import_supports_bank_column_names(client):
     statement = pd.DataFrame(
         [

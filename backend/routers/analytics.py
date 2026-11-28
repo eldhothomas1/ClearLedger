@@ -1,5 +1,8 @@
-from datetime import date
+from collections import defaultdict
+from calendar import monthrange
+from datetime import date, timedelta
 from decimal import Decimal
+from statistics import median
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import case, func, select
@@ -7,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.models import Transaction, User
-from backend.schemas import CategorySummary, MonthlySummary, SpendingSummary
+from backend.schemas import CategorySummary, MonthlySummary, RecurringPayment, SpendingSummary
 from backend.security import get_current_user
 
 
@@ -17,6 +20,30 @@ CENT = Decimal("0.01")
 
 def as_money(value) -> Decimal:
     return Decimal(str(value)).quantize(CENT)
+
+
+def recurring_frequency(interval: float) -> str | None:
+    if 5 <= interval <= 9:
+        return "weekly"
+    if 11 <= interval <= 17:
+        return "biweekly"
+    if 25 <= interval <= 35:
+        return "monthly"
+    if 80 <= interval <= 100:
+        return "quarterly"
+    return None
+
+
+def expected_date(last_date: date, frequency: str, interval: float) -> date:
+    months = 1 if frequency == "monthly" else 3 if frequency == "quarterly" else 0
+    if not months:
+        return last_date + timedelta(days=round(interval))
+
+    month_index = last_date.month - 1 + months
+    year = last_date.year + month_index // 12
+    month = month_index % 12 + 1
+    day = min(last_date.day, monthrange(year, month)[1])
+    return date(year, month, day)
 
 
 @router.get("/summary", response_model=SpendingSummary)
@@ -123,3 +150,61 @@ def monthly_spending(
         )
         for month, values in months.items()
     ]
+
+
+@router.get("/recurring", response_model=list[RecurringPayment])
+def recurring_payments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    rows = db.scalars(
+        select(Transaction)
+        .where(
+            Transaction.user_id == current_user.id,
+            Transaction.transaction_type == "expense",
+        )
+        .order_by(Transaction.merchant, Transaction.date)
+    ).all()
+
+    groups: dict[str, list[Transaction]] = defaultdict(list)
+    for transaction in rows:
+        groups[transaction.merchant.lower()].append(transaction)
+
+    recurring = []
+    for transactions in groups.values():
+        if len(transactions) < 3:
+            continue
+
+        intervals = [
+            (current.date - previous.date).days
+            for previous, current in zip(transactions, transactions[1:])
+            if current.date > previous.date
+        ]
+        if len(intervals) < 2:
+            continue
+
+        typical_interval = median(intervals)
+        frequency = recurring_frequency(typical_interval)
+        if frequency is None:
+            continue
+
+        amounts = [transaction.amount for transaction in transactions]
+        typical_amount = Decimal(str(median(amounts)))
+        tolerance = max(Decimal("2.00"), typical_amount * Decimal("0.10"))
+        if any(abs(amount - typical_amount) > tolerance for amount in amounts):
+            continue
+
+        latest = transactions[-1]
+        recurring.append(
+            RecurringPayment(
+                merchant=latest.merchant,
+                category=latest.category or "Uncategorized",
+                average_amount=as_money(sum(amounts) / len(amounts)),
+                frequency=frequency,
+                occurrences=len(transactions),
+                last_date=latest.date,
+                next_expected_date=expected_date(latest.date, frequency, typical_interval),
+            )
+        )
+
+    return sorted(recurring, key=lambda item: item.average_amount, reverse=True)
