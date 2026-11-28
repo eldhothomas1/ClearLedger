@@ -25,10 +25,27 @@ services:
       DB_PORT: 5432
       DB_NAME: clearledger
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-development-secret-change-me}
+      CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     ports:
       - "8001:8001"
     depends_on:
       db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: frontend
+      args:
+        VITE_API_URL: /api
+    ports:
+      - "3000:80"
+    depends_on:
+      api:
         condition: service_healthy
 
 volumes:
