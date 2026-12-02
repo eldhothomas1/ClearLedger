@@ -143,6 +143,36 @@ class RecurringPayment(BaseModel):
     next_expected_date: Date
 
 
+class MonthlyChange(BaseModel):
+    month: str
+    total_expenses: Decimal
+    previous_month_expenses: Decimal | None
+    change_amount: Decimal | None
+    change_percent: Decimal | None
+
+
+class CategoryRank(BaseModel):
+    category: str
+    total_amount: Decimal
+    rank: int
+    share_percent: Decimal
+
+
+class RollingAverage(BaseModel):
+    month: str
+    total_expenses: Decimal
+    rolling_3mo_average: Decimal
+
+
+class BudgetVariance(BaseModel):
+    month: str
+    category: str
+    budget_amount: Decimal
+    actual_spend: Decimal
+    variance: Decimal
+    percent_used: Decimal
+
+
 class BudgetInput(BaseModel):
     month: str = Field(pattern=r"^\d{4}-\d{2}$")
     category: str = Field(min_length=1, max_length=100)
